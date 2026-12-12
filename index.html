@@ -1,0 +1,322 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
+<title>굿칠공사 시공 현장 지도</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
+<style>
+:root{--g:#0b8a55;--gd:#076a41;--ink:#15211b;--mut:#5d6c64;--line:#e2e8e4;--soft:#f2f7f4}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0}
+body{font:15px/1.5 Pretendard,-apple-system,'Apple SD Gothic Neo','Noto Sans KR',sans-serif;color:var(--ink);background:#fff;overflow:hidden}
+button,input{font:inherit}
+button{cursor:pointer}
+[hidden]{display:none!important}
+header{position:fixed;inset:0 0 auto 0;height:58px;z-index:20;display:flex;align-items:center;gap:10px;padding:0 12px;background:#fff;border-bottom:1px solid var(--line)}
+.logo{width:34px;height:34px;border-radius:50%;background:var(--g);display:grid;place-items:center;flex:none}
+.title{flex:1;line-height:1.2}
+.title b{display:block;font-size:17px}
+.title span{font-size:13px;color:var(--mut)}
+.hbtn{height:40px;padding:0 14px;border-radius:20px;border:1px solid var(--line);background:#fff;color:var(--ink);font-weight:600}
+.hbtn.on{background:var(--ink);color:#fff;border-color:var(--ink)}
+#map{position:fixed;inset:58px 0 0 0}
+.pin{width:36px;height:36px;border-radius:50%;background:var(--g);border:3px solid #fff;box-shadow:0 2px 8px rgba(0,0,0,.35);display:grid;place-items:center;transition:transform .15s;cursor:pointer}
+.pin.act{transform:scale(1.25);background:var(--gd)}
+.pin.tmp{background:#e8501a}
+#ownerBar{position:fixed;top:66px;left:10px;right:10px;z-index:15;background:var(--ink);color:#fff;border-radius:14px;padding:10px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;box-shadow:0 4px 14px rgba(0,0,0,.25)}
+#ownerBar p{margin:0;flex:1 1 100%;font-size:14px}
+#ownerBar input{flex:1;height:42px;border:0;border-radius:10px;padding:0 12px;font-size:16px}
+#ownerBar button{height:42px;border:0;border-radius:10px;padding:0 14px;font-weight:600;background:var(--g);color:#fff}
+#ownerBar .x{background:#3a4640}
+.sheet{position:fixed;left:0;right:0;bottom:0;z-index:30;background:#fff;border-radius:20px 20px 0 0;box-shadow:0 -6px 24px rgba(0,0,0,.18);padding:18px 18px calc(18px + env(safe-area-inset-bottom));max-width:560px;margin:0 auto;max-height:80vh;overflow:auto}
+.sh{display:flex;gap:12px;align-items:flex-start}
+.sh h2{margin:0;font-size:20px;line-height:1.3}
+.sh p{margin:2px 0 0;color:var(--mut);font-size:14px}
+.close{margin-left:auto;width:40px;height:40px;border-radius:50%;border:0;background:var(--soft);font-size:20px;flex:none}
+.badge{display:inline-flex;align-items:center;gap:6px;margin:14px 0 4px;padding:5px 12px;border-radius:20px;background:var(--soft);color:var(--gd);font-weight:700;font-size:14px}
+dl{display:grid;grid-template-columns:auto 1fr;gap:6px 14px;margin:10px 0 16px}
+dt{color:var(--mut)}dd{margin:0;font-weight:600}
+.cta{display:flex;justify-content:center;align-items:center;gap:8px;height:54px;border-radius:14px;background:#03c75a;color:#fff;font-weight:700;font-size:17px;text-decoration:none}
+.cta.none{background:var(--soft);color:var(--mut);font-weight:500;font-size:15px}
+.del{width:100%;margin-top:10px;height:46px;border-radius:12px;border:1px solid #f1c7c0;background:#fff;color:#c0392b;font-weight:600}
+.panel{position:fixed;top:58px;bottom:0;right:0;width:min(380px,100%);z-index:25;background:#fff;border-left:1px solid var(--line);display:flex;flex-direction:column}
+.panel input{margin:12px;height:46px;border:1px solid var(--line);border-radius:12px;padding:0 14px;font-size:16px}
+.panel ul{list-style:none;margin:0;padding:0 0 20px;overflow:auto;flex:1}
+.panel li button{width:100%;text-align:left;border:0;border-bottom:1px solid var(--line);background:#fff;padding:12px 16px;display:flex;gap:12px;align-items:center}
+.panel li b{display:block}.panel li span{font-size:13px;color:var(--mut)}
+.dot{width:26px;height:26px;border-radius:50%;background:var(--g);display:grid;place-items:center;flex:none}
+.empty{padding:24px 16px;color:var(--mut)}
+.modal{position:fixed;inset:0;z-index:40;background:rgba(10,20,15,.45);display:grid;place-items:end center}
+.modal form{width:100%;max-width:520px;background:#fff;border-radius:20px 20px 0 0;padding:20px 18px calc(20px + env(safe-area-inset-bottom));max-height:90vh;overflow:auto}
+.modal h3{margin:0 0 12px;font-size:19px}
+.modal label{display:block;margin:10px 0 0;font-size:14px;color:var(--mut)}
+.modal input{width:100%;height:46px;margin-top:4px;border:1px solid var(--line);border-radius:12px;padding:0 12px;font-size:16px}
+.row{display:flex;gap:8px;margin-top:18px}
+.row button{flex:1;height:50px;border-radius:12px;border:0;font-weight:700;font-size:16px}
+.ok{background:var(--g);color:#fff}.no{background:var(--soft);color:var(--ink)}
+:focus-visible{outline:3px solid #6fc79c;outline-offset:2px}
+#toast{position:fixed;left:50%;top:150px;transform:translateX(-50%);z-index:50;background:var(--ink);color:#fff;padding:10px 18px;border-radius:22px;font-size:14px;opacity:0;pointer-events:none;transition:opacity .2s}
+#toast.show{opacity:1}
+#err{position:fixed;inset:58px 0 0 0;display:grid;place-items:center;padding:24px;text-align:center;color:var(--mut);background:var(--soft);z-index:5}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></div>
+  <div class="title"><b>굿칠공사 시공 현장</b><span id="count">불러오는 중…</span></div>
+  <button class="hbtn" id="listBtn">목록</button>
+  <button class="hbtn" id="ownerBtn">관리</button>
+</header>
+
+<div id="map"></div>
+<div id="err" hidden></div>
+
+<div id="ownerBar" hidden>
+  <p>관리 모드 · 지도에서 시공한 단지를 누르면 ✓가 찍혀요</p>
+  <input id="addrQ" placeholder="단지 이름·주소로 찾기 (예: 헬리오시티)" enterkeyhint="search">
+  <button id="addrGo">찾기</button>
+  <button class="x" id="bkSave">백업 저장</button>
+  <button class="x" id="bkLoad">백업 불러오기</button>
+  <input type="file" id="bkFile" accept=".json,application/json" hidden>
+  <button class="x" id="ownerOff">끝내기</button>
+</div>
+
+<section class="sheet" id="sheet" hidden></section>
+
+<section class="panel" id="list" hidden>
+  <input id="q" placeholder="아파트 이름으로 찾기" type="search">
+  <ul id="items"></ul>
+</section>
+
+<div class="modal" id="pinModal" hidden>
+  <form id="pinForm">
+    <h3>관리 모드 비밀번호</h3>
+    <input id="pinIn" type="password" inputmode="numeric" autocomplete="off" placeholder="비밀번호">
+    <div class="row"><button type="button" class="no" data-close>취소</button><button class="ok">확인</button></div>
+  </form>
+</div>
+
+<div class="modal" id="addModal" hidden>
+  <form id="addForm">
+    <h3>✓ 시공 현장 추가</h3>
+    <label>아파트(단지) 이름<input id="fName" required placeholder="예: 헬리오시티 312동"></label>
+    <label>주소<input id="fAddr" placeholder="자동으로 채워져요"></label>
+    <label>시공 내용<input id="fWork" placeholder="예: 베란다 탄성코트"></label>
+    <label>시공일<input id="fDate" type="date"></label>
+    <label>네이버 블로그 포스팅 주소<input id="fBlog" type="url" inputmode="url" placeholder="https://blog.naver.com/..."></label>
+    <div class="row"><button type="button" class="no" data-close>취소</button><button class="ok" id="fSave">저장</button></div>
+  </form>
+</div>
+
+<div id="toast"></div>
+
+<script>
+/* ===== 설정: 여기만 바꾸면 됩니다 ===== */
+const CONFIG = {
+  KAKAO_KEY: '39b957613518a63f0d06a8e677f62da0',   // 카카오 디벨로퍼스 → 앱 → 앱 키 → JavaScript 키
+  SHEET_API: '',      // 구글 Apps Script 웹앱 주소. 비워두면 이 기기에만 저장됨
+  PIN: '0000',        // SHEET_API를 쓰면 무시되고 Code.gs의 PIN으로 확인
+  CENTER: [35.1595, 126.8526], LEVEL: 10   // 현장이 없을 때 처음 보이는 위치 (LEVEL 숫자가 작을수록 확대)
+};
+/* 처음부터 넣어둘 현장 (비워두고 앱에서 ✓를 찍으면 됩니다) */
+const SITES = [];
+/* ===================================== */
+
+{
+const $ = s => document.querySelector(s);
+const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const CHECK = (w=18) => `<svg width="${w}" height="${w}" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>`;
+const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`; };
+const LS = 'goodchil_sites_v1';
+
+let map, sites = [], marks = {}, active = null, owner = false, pin = '', tmp = null, draft = null, armDel = false;
+
+function toast(t){ const el = $('#toast'); el.textContent = t; el.classList.add('show'); clearTimeout(toast.t); toast.t = setTimeout(() => el.classList.remove('show'), 2200); }
+function fail(t){ const e = $('#err'); e.textContent = t; e.hidden = false; $('#count').textContent = '지도를 불러오지 못했어요'; }
+
+/* ---- 데이터 ---- */
+async function loadSites(){
+  if (CONFIG.SHEET_API) {
+    const r = await fetch(CONFIG.SHEET_API); return (await r.json()).map(s => ({...s, lat:+s.lat, lng:+s.lng}));
+  }
+  try { const v = JSON.parse(localStorage.getItem(LS)); if (Array.isArray(v)) return v; } catch(e) {}
+  return SITES.slice();
+}
+function saveLocal(){ try { localStorage.setItem(LS, JSON.stringify(sites)); } catch(e) { toast('이 브라우저에선 저장이 안 돼요'); } }
+async function api(body){
+  const r = await fetch(CONFIG.SHEET_API, {method:'POST', headers:{'Content-Type':'text/plain;charset=utf-8'}, body:JSON.stringify({...body, pin})});
+  const j = await r.json(); if (!j.ok) throw new Error(j.error || 'fail'); return j;
+}
+
+/* ---- 지도 (카카오맵) ---- */
+let K, geo, places;
+const AUTH = '카카오 지도를 불러오지 못했어요. JavaScript 키, 카카오맵 사용 설정(ON), JavaScript SDK 도메인에 이 사이트 주소가 등록됐는지 확인해주세요.';
+function boot(){
+  if (!CONFIG.KAKAO_KEY || CONFIG.KAKAO_KEY.startsWith('여기에')) return fail('CONFIG.KAKAO_KEY에 카카오 JavaScript 키를 넣어주세요.');
+  const s = document.createElement('script');
+  s.src = `https://dapi.kakao.com/v2/maps/sdk.js?appkey=${encodeURIComponent(CONFIG.KAKAO_KEY)}&libraries=services&autoload=false`;
+  s.onload = () => (window.kakao && kakao.maps) ? kakao.maps.load(init) : fail(AUTH);
+  s.onerror = () => fail(AUTH);
+  document.head.appendChild(s);
+}
+
+async function init(){
+  K = kakao.maps;
+  map = new K.Map($('#map'), {center:new K.LatLng(...CONFIG.CENTER), level:CONFIG.LEVEL});
+  geo = new K.services.Geocoder(); places = new K.services.Places();
+  K.event.addListener(map, 'click', e => { if (owner) pick(e.latLng); else closeSheet(); });
+  try { sites = await loadSites(); } catch(e) { sites = []; toast('현장 목록을 불러오지 못했어요'); }
+  sites.forEach(addMark);
+  fit(); renderCount(); renderList();
+  const h = decodeURIComponent(location.hash.slice(1)); if (h && marks[h]) open(h, true);
+}
+
+function pinEl(cls){ const d = document.createElement('div'); d.className = 'pin' + (cls ? ' ' + cls : ''); d.innerHTML = CHECK(); return d; }
+function overlay(lat, lng, el, z){ const o = new K.CustomOverlay({position:new K.LatLng(lat, lng), content:el, xAnchor:.5, yAnchor:.5, clickable:true, zIndex:z || 1}); o.setMap(map); return o; }
+function addMark(s){
+  const el = pinEl(); el.title = s.name; el.setAttribute('role', 'button'); el.tabIndex = 0;
+  el.addEventListener('click', e => { e.stopPropagation(); open(s.id); });
+  el.addEventListener('keydown', e => { if (e.key === 'Enter') open(s.id); });
+  marks[s.id] = {o:overlay(s.lat, s.lng, el), el};
+}
+function fit(){
+  if (!sites.length) return;
+  if (sites.length === 1) { map.setLevel(3); map.setCenter(new K.LatLng(sites[0].lat, sites[0].lng)); return; }
+  const b = new K.LatLngBounds();
+  sites.forEach(s => b.extend(new K.LatLng(s.lat, s.lng)));
+  map.setBounds(b, 80, 40, 60, 40);
+}
+function goTo(lat, lng, lv){ map.setLevel(lv); map.setCenter(new K.LatLng(lat, lng)); }
+function setActive(id){
+  if (active && marks[active]) { marks[active].el.classList.remove('act'); marks[active].o.setZIndex(1); }
+  active = id;
+  if (id && marks[id]) { marks[id].el.classList.add('act'); marks[id].o.setZIndex(10); }
+}
+
+/* ---- 팝업 ---- */
+function open(id, move){
+  const s = sites.find(x => x.id === id); if (!s) return;
+  setActive(id); armDel = false;
+  if (move) goTo(s.lat, s.lng, 3);
+  const blog = s.blog && /^https?:\/\//.test(s.blog) ? s.blog : '';
+  $('#sheet').innerHTML = `
+    <div class="sh"><div class="logo">${CHECK(20)}</div>
+      <div><h2>${esc(s.name)}</h2><p>${esc(s.addr)}</p></div>
+      <button class="close" aria-label="닫기" id="shClose">×</button></div>
+    <div class="badge">${CHECK(14).replace('#fff','#076a41')} 굿칠공사 시공 완료</div>
+    <dl>${s.work ? `<dt>시공 내용</dt><dd>${esc(s.work)}</dd>` : ''}${s.date ? `<dt>시공일</dt><dd>${esc(String(s.date).slice(0,10))}</dd>` : ''}</dl>
+    ${blog ? `<a class="cta" href="${esc(blog)}" target="_blank" rel="noopener">시공 포스팅 보기 (네이버 블로그)</a>` : `<div class="cta none">시공 포스팅 준비 중</div>`}
+    ${owner ? `<button class="del" id="shDel">이 현장 삭제</button>` : ''}`;
+  $('#sheet').hidden = false;
+  $('#shClose').onclick = closeSheet;
+  if (owner) $('#shDel').onclick = () => del(s.id);
+  try { history.replaceState(null, '', '#' + encodeURIComponent(id)); } catch(e) {}
+}
+function closeSheet(){ $('#sheet').hidden = true; setActive(null); try { history.replaceState(null, '', location.pathname + location.search); } catch(e) {} }
+
+/* ---- 목록 ---- */
+function renderCount(){ $('#count').textContent = `시공 완료 ${sites.length}곳`; }
+function renderList(){
+  const q = $('#q').value.trim();
+  const arr = sites.filter(s => !q || (s.name + s.addr).includes(q)).sort((a,b) => String(b.date).localeCompare(String(a.date)));
+  $('#items').innerHTML = arr.length ? arr.map(s => `<li><button data-id="${esc(s.id)}"><span class="dot">${CHECK(14)}</span><span><b>${esc(s.name)}</b><span>${esc(s.work || '')}${s.work && s.date ? ' · ' : ''}${esc(String(s.date || '').slice(0,10))}</span></span></button></li>`).join('') : `<li class="empty">${q ? '찾는 단지가 없어요' : '아직 등록된 현장이 없어요'}</li>`;
+}
+$('#items').addEventListener('click', e => { const b = e.target.closest('button[data-id]'); if (!b) return; if (innerWidth < 700) toggleList(false); open(b.dataset.id, true); });
+$('#q').addEventListener('input', renderList);
+function toggleList(v){ $('#list').hidden = !v; $('#listBtn').classList.toggle('on', v); }
+$('#listBtn').onclick = () => toggleList($('#list').hidden);
+
+/* ---- 관리 모드 ---- */
+$('#ownerBtn').onclick = () => { if (owner) return setOwner(false); $('#pinIn').value = ''; $('#pinModal').hidden = false; setTimeout(() => $('#pinIn').focus(), 50); };
+$('#pinForm').onsubmit = async e => {
+  e.preventDefault(); const v = $('#pinIn').value.trim();
+  if (CONFIG.SHEET_API) { pin = v; try { await api({action:'check'}); } catch(err) { pin = ''; return toast('비밀번호가 달라요'); } }
+  else if (v !== CONFIG.PIN) return toast('비밀번호가 달라요');
+  pin = v; $('#pinModal').hidden = true; setOwner(true);
+};
+function setOwner(v){
+  owner = v; $('#ownerBtn').classList.toggle('on', v); $('#ownerBtn').textContent = v ? '관리 중' : '관리';
+  $('#ownerBar').hidden = !v; closeSheet(); clearTmp();
+  if (v) toast('시공한 단지 위치를 지도에서 눌러주세요');
+}
+$('#ownerOff').onclick = () => setOwner(false);
+
+/* ---- 백업 (태블릿 저장 데이터 보호) ---- */
+$('#bkSave').onclick = () => {
+  const blob = new Blob([JSON.stringify(sites, null, 1)], {type:'application/json'});
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob);
+  a.download = `굿칠공사_시공현장_백업_${today()}.json`; document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+  toast(`${sites.length}곳 백업 파일을 저장했어요 (다운로드 폴더)`);
+};
+$('#bkLoad').onclick = () => $('#bkFile').click();
+$('#bkFile').onchange = async e => {
+  const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+  let arr; try { arr = JSON.parse(await f.text()); } catch(err) { return toast('백업 파일이 아니에요'); }
+  if (!Array.isArray(arr)) return toast('백업 파일이 아니에요');
+  arr = arr.filter(s => s && s.id && s.name && isFinite(+s.lat) && isFinite(+s.lng)).map(s => ({...s, lat:+s.lat, lng:+s.lng}));
+  const have = new Set(sites.map(s => s.id)); let n = 0;
+  arr.forEach(s => { if (!have.has(s.id)) { sites.push(s); addMark(s); n++; } });
+  if (!CONFIG.SHEET_API) saveLocal(); renderCount(); renderList(); fit();
+  toast(n ? `${n}곳을 불러왔어요` : '새로 불러올 현장이 없어요 (이미 다 있어요)');
+};
+document.querySelectorAll('[data-close]').forEach(b => b.onclick = () => { b.closest('.modal').hidden = true; clearTmp(); });
+
+function clearTmp(){ if (tmp) { tmp.setMap(null); tmp = null; } }
+function pick(ll, pre){
+  clearTmp(); closeSheet();
+  draft = {lat:ll.getLat(), lng:ll.getLng()};
+  tmp = overlay(draft.lat, draft.lng, pinEl('tmp'), 20);
+  $('#fName').value = pre ? pre.name : ''; $('#fAddr').value = pre ? pre.addr : ''; $('#fWork').value = ''; $('#fBlog').value = ''; $('#fDate').value = today();
+  $('#addModal').hidden = false;
+  if (pre) return;
+  geo.coord2Address(draft.lng, draft.lat, (r, st) => {
+    if (st !== K.services.Status.OK || !r[0]) return;
+    const ra = r[0].road_address, a = r[0].address;
+    $('#fAddr').value = (ra && ra.address_name) || (a && a.address_name) || '';
+    if (ra && ra.building_name && !$('#fName').value) $('#fName').value = ra.building_name;
+  });
+}
+$('#addrGo').onclick = () => {
+  const q = $('#addrQ').value.trim(); if (!q) return;
+  const OK = K.services.Status.OK;
+  places.keywordSearch(q, (r, st) => {
+    if (st === OK && r.length) {
+      const p = r[0]; goTo(+p.y, +p.x, 2);
+      return pick(new K.LatLng(+p.y, +p.x), {name:p.place_name, addr:p.road_address_name || p.address_name});
+    }
+    geo.addressSearch(q, (r2, st2) => {
+      if (st2 !== OK || !r2.length) return toast('못 찾았어요. 단지 이름이나 주소를 다시 입력해주세요');
+      goTo(+r2[0].y, +r2[0].x, 2); pick(new K.LatLng(+r2[0].y, +r2[0].x));
+    });
+  });
+};
+$('#addrQ').addEventListener('keydown', e => { if (e.key === 'Enter') $('#addrGo').click(); });
+
+$('#addForm').onsubmit = async e => {
+  e.preventDefault(); if (!draft) return;
+  const s = {id:'s' + Date.now().toString(36), name:$('#fName').value.trim(), addr:$('#fAddr').value.trim(), lat:draft.lat, lng:draft.lng, work:$('#fWork').value.trim(), date:$('#fDate').value, blog:$('#fBlog').value.trim()};
+  $('#fSave').disabled = true;
+  try { if (CONFIG.SHEET_API) await api({action:'add', site:s}); }
+  catch(err) { $('#fSave').disabled = false; return toast('저장 실패. 잠시 후 다시 해주세요'); }
+  $('#fSave').disabled = false;
+  sites.push(s); if (!CONFIG.SHEET_API) saveLocal();
+  clearTmp(); addMark(s); $('#addModal').hidden = true; renderCount(); renderList(); open(s.id); toast(sites.length % 5 === 0 ? '✓ 저장했어요 · 가끔 \'백업 저장\'도 눌러주세요' : '✓ 저장했어요');
+};
+
+async function del(id){
+  if (!armDel) { armDel = true; $('#shDel').textContent = '한 번 더 누르면 삭제돼요'; return; }
+  try { if (CONFIG.SHEET_API) await api({action:'delete', id}); } catch(err) { return toast('삭제 실패'); }
+  sites = sites.filter(s => s.id !== id); if (!CONFIG.SHEET_API) saveLocal();
+  if (marks[id]) { marks[id].o.setMap(null); delete marks[id]; }
+  active = null; closeSheet(); renderCount(); renderList(); toast('삭제했어요');
+}
+
+boot();
+}
+</script>
+</body>
+</html>
