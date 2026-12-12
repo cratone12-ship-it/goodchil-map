@@ -20,7 +20,7 @@ header{position:fixed;inset:0 0 auto 0;height:58px;z-index:20;display:flex;align
 .title span{font-size:13px;color:var(--mut)}
 .hbtn{height:40px;padding:0 14px;border-radius:20px;border:1px solid var(--line);background:#fff;color:var(--ink);font-weight:600}
 .hbtn.on{background:var(--ink);color:#fff;border-color:var(--ink)}
-#map{position:fixed;inset:58px 0 0 0}
+#map{position:fixed;inset:58px 0 0 0;touch-action:none}
 .pin{width:36px;height:36px;border-radius:50%;background:var(--g);border:3px solid #fff;box-shadow:0 2px 8px rgba(0,0,0,.35);display:grid;place-items:center;transition:transform .15s;cursor:pointer}
 .pin.act{transform:scale(1.25);background:var(--gd)}
 .pin.tmp{background:#e8501a}
@@ -39,6 +39,8 @@ dl{display:grid;grid-template-columns:auto 1fr;gap:6px 14px;margin:10px 0 16px}
 dt{color:var(--mut)}dd{margin:0;font-weight:600}
 .cta{display:flex;justify-content:center;align-items:center;gap:8px;height:54px;border-radius:14px;background:#03c75a;color:#fff;font-weight:700;font-size:17px;text-decoration:none}
 .cta.none{background:var(--soft);color:var(--mut);font-weight:500;font-size:15px}
+.edit{width:100%;margin-top:10px;height:46px;border-radius:12px;border:1px solid var(--line);background:#fff;color:var(--ink);font-weight:600}
+button.cta{width:100%;border:0}
 .del{width:100%;margin-top:10px;height:46px;border-radius:12px;border:1px solid #f1c7c0;background:#fff;color:#c0392b;font-weight:600}
 .panel{position:fixed;top:58px;bottom:0;right:0;width:min(380px,100%);z-index:25;background:#fff;border-left:1px solid var(--line);display:flex;flex-direction:column}
 .panel input{margin:12px;height:46px;border:1px solid var(--line);border-radius:12px;padding:0 14px;font-size:16px}
@@ -75,7 +77,7 @@ dt{color:var(--mut)}dd{margin:0;font-weight:600}
 <div id="err" hidden></div>
 
 <div id="ownerBar" hidden>
-  <p>관리 모드 · 지도에서 시공한 단지를 누르면 ✓가 찍혀요</p>
+  <p>관리 모드 · 단지를 <b>한 번</b> 누르면 정보 확인 후 저장, <b>두 번</b> 누르면 바로 ✓ 저장</p>
   <input id="addrQ" placeholder="단지 이름·주소로 찾기 (예: 헬리오시티)" enterkeyhint="search">
   <button id="addrGo">찾기</button>
   <button class="x" id="bkSave">백업 저장</button>
@@ -101,7 +103,7 @@ dt{color:var(--mut)}dd{margin:0;font-weight:600}
 
 <div class="modal" id="addModal" hidden>
   <form id="addForm">
-    <h3>✓ 시공 현장 추가</h3>
+    <h3 id="fTitle">✓ 시공 현장 추가</h3>
     <label>아파트(단지) 이름<input id="fName" required placeholder="예: 헬리오시티 312동"></label>
     <label>주소<input id="fAddr" placeholder="자동으로 채워져요"></label>
     <label>시공 내용<input id="fWork" placeholder="예: 베란다 탄성코트"></label>
@@ -132,7 +134,9 @@ const CHECK = (w=18) => `<svg width="${w}" height="${w}" viewBox="0 0 24 24" fil
 const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`; };
 const LS = 'goodchil_sites_v1';
 
-let map, sites = [], marks = {}, active = null, owner = false, pin = '', tmp = null, draft = null, armDel = false;
+let map, sites = [], marks = {}, active = null, owner = false, pin = '', tmp = null, draft = null, armDel = false, editId = null, clickT = null;
+const LW = 'goodchil_lastwork';
+const lastWork = () => { try { return localStorage.getItem(LW) || ''; } catch(e) { return ''; } };
 
 function toast(t){ const el = $('#toast'); el.textContent = t; el.classList.add('show'); clearTimeout(toast.t); toast.t = setTimeout(() => el.classList.remove('show'), 2200); }
 function fail(t){ const e = $('#err'); e.textContent = t; e.hidden = false; $('#count').textContent = '지도를 불러오지 못했어요'; }
@@ -165,9 +169,17 @@ function boot(){
 
 async function init(){
   K = kakao.maps;
-  map = new K.Map($('#map'), {center:new K.LatLng(...CONFIG.CENTER), level:CONFIG.LEVEL});
+  map = new K.Map($('#map'), {center:new K.LatLng(...CONFIG.CENTER), level:CONFIG.LEVEL, disableDoubleClickZoom:true});
   geo = new K.services.Geocoder(); places = new K.services.Places();
-  K.event.addListener(map, 'click', e => { if (owner) pick(e.latLng); else closeSheet(); });
+  K.event.addListener(map, 'click', e => {
+    if (!owner) return closeSheet();
+    const ll = e.latLng; clearTimeout(clickT); clickT = setTimeout(() => pick(ll), 300);
+  });
+  K.event.addListener(map, 'dblclick', e => {
+    clearTimeout(clickT);
+    if (owner) quickSave(e.latLng);
+    else map.setLevel(map.getLevel() - 1, {anchor:e.latLng});
+  });
   try { sites = await loadSites(); } catch(e) { sites = []; toast('현장 목록을 불러오지 못했어요'); }
   sites.forEach(addMark);
   fit(); renderCount(); renderList();
@@ -208,11 +220,16 @@ function open(id, move){
       <button class="close" aria-label="닫기" id="shClose">×</button></div>
     <div class="badge">${CHECK(14).replace('#fff','#076a41')} 굿칠공사 시공 완료</div>
     <dl>${s.work ? `<dt>시공 내용</dt><dd>${esc(s.work)}</dd>` : ''}${s.date ? `<dt>시공일</dt><dd>${esc(String(s.date).slice(0,10))}</dd>` : ''}</dl>
-    ${blog ? `<a class="cta" href="${esc(blog)}" target="_blank" rel="noopener">시공 포스팅 보기 (네이버 블로그)</a>` : `<div class="cta none">시공 포스팅 준비 중</div>`}
-    ${owner ? `<button class="del" id="shDel">이 현장 삭제</button>` : ''}`;
+    ${blog ? `<a class="cta" href="${esc(blog)}" target="_blank" rel="noopener">시공 포스팅 보기 (네이버 블로그)</a>`
+      : owner ? `<button class="cta" id="shBlog">+ 블로그 포스팅 주소 넣기</button>` : `<div class="cta none">시공 포스팅 준비 중</div>`}
+    ${owner ? `<button class="edit" id="shEdit">정보 수정</button><button class="del" id="shDel">이 현장 삭제</button>` : ''}`;
   $('#sheet').hidden = false;
   $('#shClose').onclick = closeSheet;
-  if (owner) $('#shDel').onclick = () => del(s.id);
+  if (owner) {
+    $('#shDel').onclick = () => del(s.id);
+    $('#shEdit').onclick = () => edit(s.id);
+    if ($('#shBlog')) $('#shBlog').onclick = () => edit(s.id, true);
+  }
   try { history.replaceState(null, '', '#' + encodeURIComponent(id)); } catch(e) {}
 }
 function closeSheet(){ $('#sheet').hidden = true; setActive(null); try { history.replaceState(null, '', location.pathname + location.search); } catch(e) {} }
@@ -266,20 +283,94 @@ $('#bkFile').onchange = async e => {
 document.querySelectorAll('[data-close]').forEach(b => b.onclick = () => { b.closest('.modal').hidden = true; clearTmp(); });
 
 function clearTmp(){ if (tmp) { tmp.setMap(null); tmp = null; } }
-function pick(ll, pre){
-  clearTmp(); closeSheet();
-  draft = {lat:ll.getLat(), lng:ll.getLng()};
-  tmp = overlay(draft.lat, draft.lng, pinEl('tmp'), 20);
-  $('#fName').value = pre ? pre.name : ''; $('#fAddr').value = pre ? pre.addr : ''; $('#fWork').value = ''; $('#fBlog').value = ''; $('#fDate').value = today();
-  $('#addModal').hidden = false;
-  if (pre) return;
-  geo.coord2Address(draft.lng, draft.lat, (r, st) => {
-    if (st !== K.services.Status.OK || !r[0]) return;
-    const ra = r[0].road_address, a = r[0].address;
-    $('#fAddr').value = (ra && ra.address_name) || (a && a.address_name) || '';
-    if (ra && ra.building_name && !$('#fName').value) $('#fName').value = ra.building_name;
+
+/* 누른 위치의 아파트 이름·주소 찾기 */
+function lookup(ll){
+  return new Promise(res => {
+    const OK = K.services.Status.OK;
+    geo.coord2Address(ll.getLng(), ll.getLat(), (r, st) => {
+      let name = '', addr = '';
+      if (st === OK && r[0]) {
+        const ra = r[0].road_address, a = r[0].address;
+        addr = (ra && ra.address_name) || (a && a.address_name) || '';
+        name = (ra && ra.building_name) || '';
+      }
+      if (name) return res({name, addr});
+      places.keywordSearch('아파트', (p, st2) => {
+        const hit = st2 === OK && p.find(x => /아파트|주거/.test(x.category_name || ''));
+        res({name: hit ? hit.place_name.replace(/\s*(관리사무소|상가|정문|후문).*$/, '') : '', addr: addr || (hit ? (hit.road_address_name || hit.address_name) : '')});
+      }, {location:ll, radius:150, sort:K.services.SortBy.DISTANCE});
+    });
   });
 }
+/* 이미 ✓된 단지 근처인지 */
+function near(lat, lng, name){
+  const d = s => { const R = 6371000, r = Math.PI / 180, x = (s.lng - lng) * r * Math.cos((s.lat + lat) / 2 * r), y = (s.lat - lat) * r; return Math.hypot(x, y) * R; };
+  return sites.find(s => d(s) < 40 || (name && s.name === name && d(s) < 400));
+}
+
+function showForm(title){
+  $('#fTitle').textContent = title; $('#addModal').hidden = false;
+}
+async function pick(ll, pre){
+  clearTmp(); closeSheet(); editId = null;
+  draft = {lat:ll.getLat(), lng:ll.getLng()};
+  tmp = overlay(draft.lat, draft.lng, pinEl('tmp'), 20);
+  $('#fName').value = pre ? pre.name : ''; $('#fAddr').value = pre ? pre.addr : '';
+  $('#fName').placeholder = pre ? '예: 헬리오시티 312동' : '아파트 찾는 중…';
+  $('#fWork').value = lastWork(); $('#fBlog').value = ''; $('#fDate').value = today();
+  showForm('✓ 시공 현장 추가');
+  if (pre) return;
+  const info = await lookup(ll);
+  if (!draft || draft.lat !== ll.getLat()) return;
+  const dup = near(draft.lat, draft.lng, info.name);
+  if (dup) { $('#addModal').hidden = true; clearTmp(); toast('이미 ✓된 단지예요'); return open(dup.id); }
+  if (!$('#fName').value) $('#fName').value = info.name;
+  if (!$('#fAddr').value) $('#fAddr').value = info.addr;
+  $('#fName').placeholder = info.name ? '예: 헬리오시티 312동' : '단지 이름을 못 찾았어요. 직접 적어주세요';
+}
+
+/* 두 번 누르면 바로 저장 */
+async function quickSave(ll){
+  clearTmp(); closeSheet(); $('#addModal').hidden = true;
+  const lat = ll.getLat(), lng = ll.getLng();
+  tmp = overlay(lat, lng, pinEl('tmp'), 20);
+  const info = await lookup(ll);
+  const dup = near(lat, lng, info.name);
+  if (dup) { clearTmp(); toast('이미 ✓된 단지예요'); return open(dup.id); }
+  if (!info.name) { toast('단지 이름을 못 찾았어요. 이름만 적어주세요'); return pick(ll, {name:'', addr:info.addr}); }
+  clearTmp();
+  await saveSite({id:'s' + Date.now().toString(36), name:info.name, addr:info.addr, lat, lng, work:lastWork(), date:today(), blog:''}, false,
+    `✓ ${info.name} 저장! 블로그 주소는 ✓를 눌러 넣으세요`);
+}
+
+function edit(id, focusBlog){
+  const s = sites.find(x => x.id === id); if (!s) return;
+  editId = id; draft = {lat:s.lat, lng:s.lng};
+  $('#fName').value = s.name; $('#fAddr').value = s.addr || ''; $('#fWork').value = s.work || '';
+  $('#fDate').value = String(s.date || '').slice(0, 10); $('#fBlog').value = s.blog || '';
+  closeSheet(); showForm('✓ 현장 정보 수정');
+  if (focusBlog) setTimeout(() => $('#fBlog').focus(), 80);
+}
+
+async function saveSite(s, isEdit, msg){
+  try {
+    if (CONFIG.SHEET_API) {
+      if (isEdit) await api({action:'delete', id:s.id});
+      await api({action:'add', site:s});
+    }
+  } catch(err) { toast('저장 실패. 잠시 후 다시 해주세요'); return false; }
+  if (isEdit) {
+    sites = sites.map(x => x.id === s.id ? s : x);
+    if (marks[s.id]) { marks[s.id].o.setMap(null); delete marks[s.id]; }
+  } else sites.push(s);
+  if (!CONFIG.SHEET_API) saveLocal();
+  if (s.work) try { localStorage.setItem(LW, s.work); } catch(e) {}
+  addMark(s); renderCount(); renderList(); open(s.id);
+  toast(msg || (!isEdit && sites.length % 5 === 0 ? '✓ 저장했어요 · 가끔 \'백업 저장\'도 눌러주세요' : '✓ 저장했어요'));
+  return true;
+}
+
 $('#addrGo').onclick = () => {
   const q = $('#addrQ').value.trim(); if (!q) return;
   const OK = K.services.Status.OK;
@@ -298,13 +389,13 @@ $('#addrQ').addEventListener('keydown', e => { if (e.key === 'Enter') $('#addrGo
 
 $('#addForm').onsubmit = async e => {
   e.preventDefault(); if (!draft) return;
-  const s = {id:'s' + Date.now().toString(36), name:$('#fName').value.trim(), addr:$('#fAddr').value.trim(), lat:draft.lat, lng:draft.lng, work:$('#fWork').value.trim(), date:$('#fDate').value, blog:$('#fBlog').value.trim()};
+  const old = editId && sites.find(x => x.id === editId);
+  const s = {...(old || {}), id: old ? old.id : 's' + Date.now().toString(36), name:$('#fName').value.trim(), addr:$('#fAddr').value.trim(),
+    lat:draft.lat, lng:draft.lng, work:$('#fWork').value.trim(), date:$('#fDate').value, blog:$('#fBlog').value.trim()};
   $('#fSave').disabled = true;
-  try { if (CONFIG.SHEET_API) await api({action:'add', site:s}); }
-  catch(err) { $('#fSave').disabled = false; return toast('저장 실패. 잠시 후 다시 해주세요'); }
+  const ok = await saveSite(s, !!old);
   $('#fSave').disabled = false;
-  sites.push(s); if (!CONFIG.SHEET_API) saveLocal();
-  clearTmp(); addMark(s); $('#addModal').hidden = true; renderCount(); renderList(); open(s.id); toast(sites.length % 5 === 0 ? '✓ 저장했어요 · 가끔 \'백업 저장\'도 눌러주세요' : '✓ 저장했어요');
+  if (ok) { clearTmp(); $('#addModal').hidden = true; editId = null; }
 };
 
 async function del(id){
