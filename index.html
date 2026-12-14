@@ -191,8 +191,34 @@ async function loadSites(){
   if (CONFIG.SHEET_API) {
     const r = await fetch(CONFIG.SHEET_API); return (await r.json()).map(s => ({...s, lat:+s.lat, lng:+s.lng}));
   }
-  try { const v = JSON.parse(localStorage.getItem(LS)); if (Array.isArray(v)) return v; } catch(e) {}
-  return SITES.slice();
+  let local = null;
+  try { const v = JSON.parse(localStorage.getItem(LS)); if (Array.isArray(v)) local = v; } catch(e) {}
+  const remote = await fetchShared();
+  if (!remote) return local || SITES.slice();
+  const merged = mergeSites(local || [], remote);
+  try { localStorage.setItem(LS, JSON.stringify(merged)); } catch(e) {}
+  return merged;
+}
+/* GitHub에 올린 sites.json(공유 백업)을 읽어 이 기기 데이터와 합치기 */
+const DEL = 'goodchil_deleted_v1';
+function deletedIds(){ try { return new Set(JSON.parse(localStorage.getItem(DEL)) || []); } catch(e) { return new Set(); } }
+async function fetchShared(){
+  try {
+    const r = await fetch('sites.json?t=' + Date.now(), {cache:'no-store'});
+    if (!r.ok) return null;
+    const j = await r.json(); if (!Array.isArray(j)) return null;
+    return j.filter(s => s && s.id && s.name && isFinite(+s.lat) && isFinite(+s.lng)).map(s => ({...s, lat:+s.lat, lng:+s.lng}));
+  } catch(e) { return null; }
+}
+function mergeSites(local, remote){
+  const del = deletedIds(), rmap = new Map(remote.map(s => [s.id, s])), out = [], seen = new Set();
+  local.forEach(s => {
+    const r = rmap.get(s.id);
+    if (!r) { if (!s._r) out.push(s); return; }               // 공유 파일에서 빠진(지워진) 현장은 이 기기에서도 정리
+    out.push((+r.upd || 0) > (+s.upd || 0) ? {...r, _r:1} : s); seen.add(s.id);
+  });
+  remote.forEach(s => { if (!seen.has(s.id) && !del.has(s.id) && !out.some(x => x.id === s.id)) out.push({...s, _r:1}); });
+  return out;
 }
 function saveLocal(){ try { localStorage.setItem(LS, JSON.stringify(sites)); } catch(e) { toast('이 브라우저에선 저장이 안 돼요'); } }
 async function api(body){
@@ -308,11 +334,12 @@ $('#ownerOff').onclick = () => setOwner(false);
 
 /* ---- 백업 (태블릿 저장 데이터 보호) ---- */
 $('#bkSave').onclick = () => {
-  const blob = new Blob([JSON.stringify(sites, null, 1)], {type:'application/json'});
+  const clean = sites.map(({_r, ...s}) => s);
+  const blob = new Blob([JSON.stringify(clean, null, 1)], {type:'application/json'});
   const a = document.createElement('a'); a.href = URL.createObjectURL(blob);
-  a.download = `굿칠공사_시공현장_백업_${today()}.json`; document.body.appendChild(a); a.click(); a.remove();
+  a.download = 'sites.json'; document.body.appendChild(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(a.href), 5000);
-  toast(`${sites.length}곳 백업 파일을 저장했어요 (다운로드 폴더)`);
+  toast(`${sites.length}곳을 sites.json으로 저장했어요. GitHub에 올리면 다른 기기에도 보여요`);
 };
 $('#bkLoad').onclick = () => $('#bkFile').click();
 $('#bkFile').onchange = async e => {
@@ -399,6 +426,7 @@ function edit(id, focusBlog){
 }
 
 async function saveSite(s, isEdit, msg){
+  s = {...s, upd:Date.now()}; delete s._r;
   try {
     if (CONFIG.SHEET_API) {
       if (isEdit) await api({action:'delete', id:s.id});
@@ -447,6 +475,7 @@ async function del(id){
   if (!armDel) { armDel = true; $('#shDel').textContent = '한 번 더 누르면 삭제돼요'; return; }
   try { if (CONFIG.SHEET_API) await api({action:'delete', id}); } catch(err) { return toast('삭제 실패'); }
   sites = sites.filter(s => s.id !== id); if (!CONFIG.SHEET_API) saveLocal();
+  try { const d = deletedIds(); d.add(id); localStorage.setItem(DEL, JSON.stringify([...d])); } catch(e) {}
   if (marks[id]) { marks[id].o.setMap(null); delete marks[id]; }
   active = null; closeSheet(); renderCount(); renderList(); toast('삭제했어요');
 }
@@ -588,8 +617,9 @@ $('#impSave').onclick = async () => {
   for (const r of pick) {
     let ex = r.existId && sites.find(s => s.id === r.existId);
     if (!ex) { const nb = near(r.hit.lat, r.hit.lng, r.hit.name); if (nb) { if (nb.blog) { r.saved = true; continue; } ex = nb; } }
-    const s = ex ? {...ex, blog:r.url, date:ex.date || r.date}
+    const s0 = ex ? {...ex, blog:r.url, date:ex.date || r.date}
       : {id:'s' + (base++).toString(36), name:r.hit.name, addr:r.hit.addr, lat:r.hit.lat, lng:r.hit.lng, work:r.work, date:r.date || today(), blog:r.url};
+    const s = {...s0, upd:Date.now()}; delete s._r;
     try {
       if (CONFIG.SHEET_API) { if (ex) await api({action:'delete', id:s.id}); await api({action:'add', site:s}); }
     } catch(err) { toast(`${n}곳까지 저장하고 멈췄어요. 다시 시도해주세요`); break; }
