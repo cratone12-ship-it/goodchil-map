@@ -1,0 +1,17 @@
+{
+  "name": "굿칠공사 시공 현장 지도",
+  "short_name": "시공지도",
+  "description": "굿칠공사 시공 완료 단지를 지도에 ✓로 표시하고 블로그 포스팅을 바로 여는 앱",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#ffffff",
+  "theme_color": "#0b8a55",
+  "lang": "ko",
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icon-maskable.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

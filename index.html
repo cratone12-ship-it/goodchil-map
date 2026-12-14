@@ -4,6 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
 <title>굿칠공사 시공 현장 지도</title>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#0b8a55">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
 <style>
 :root{--g:#0b8a55;--gd:#076a41;--ink:#15211b;--mut:#5d6c64;--line:#e2e8e4;--soft:#f2f7f4}
@@ -58,6 +62,24 @@ button.cta{width:100%;border:0}
 .row button{flex:1;height:50px;border-radius:12px;border:0;font-weight:700;font-size:16px}
 .ok{background:var(--g);color:#fff}.no{background:var(--soft);color:var(--ink)}
 :focus-visible{outline:3px solid #6fc79c;outline-offset:2px}
+.imp{width:100%;max-width:680px;background:#fff;border-radius:20px 20px 0 0;padding:18px 16px calc(16px + env(safe-area-inset-bottom));max-height:94vh;display:flex;flex-direction:column;gap:10px}
+.imp h3{margin:0;font-size:19px}
+.imp ol{margin:0;padding-left:20px;font-size:14px;color:var(--mut)}
+.imp ol a{color:var(--gd);font-weight:700}
+.imp textarea{width:100%;height:110px;border:1px solid var(--line);border-radius:12px;padding:10px;font:13px/1.4 monospace}
+.imp .acts{display:flex;gap:8px;flex-wrap:wrap}
+.imp .acts button,.imp .acts label{flex:1;min-width:120px;height:46px;border-radius:12px;border:0;font-weight:700;display:grid;place-items:center;cursor:pointer}
+#impList{list-style:none;margin:0;padding:0;overflow:auto;flex:1;min-height:0;border-top:1px solid var(--line)}
+#impList li{padding:10px 2px;border-bottom:1px solid var(--line)}
+#impList label{display:flex;gap:10px;align-items:flex-start}
+#impList input[type=checkbox]{width:22px;height:22px;margin-top:2px;flex:none;accent-color:var(--g)}
+#impList b{display:block}#impList span,#impList small{display:block;font-size:13px;color:var(--mut)}
+#impList .no-hit b{color:#c0392b}
+#impList .fix{display:flex;gap:6px;margin:6px 0 0 32px}
+#impList .fix input{flex:1;height:40px;border:1px solid var(--line);border-radius:10px;padding:0 10px;font-size:16px}
+#impList .fix button,#impList .chg{height:40px;border-radius:10px;border:0;background:var(--soft);font-weight:600;padding:0 12px}
+#impList .chg{height:30px;margin:4px 0 0 32px;font-size:13px}
+#impStat{font-size:14px;color:var(--gd);font-weight:600;min-height:20px}
 #toast{position:fixed;left:50%;top:150px;transform:translateX(-50%);z-index:50;background:var(--ink);color:#fff;padding:10px 18px;border-radius:22px;font-size:14px;opacity:0;pointer-events:none;transition:opacity .2s}
 #toast.show{opacity:1}
 #err{position:fixed;inset:58px 0 0 0;display:grid;place-items:center;padding:24px;text-align:center;color:var(--mut);background:var(--soft);z-index:5}
@@ -69,6 +91,7 @@ button.cta{width:100%;border:0}
 <header>
   <div class="logo"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></div>
   <div class="title"><b>굿칠공사 시공 현장</b><span id="count">불러오는 중…</span></div>
+  <button class="hbtn" id="installBtn" hidden>앱 설치</button>
   <button class="hbtn" id="listBtn">목록</button>
   <button class="hbtn" id="ownerBtn">관리</button>
 </header>
@@ -80,6 +103,7 @@ button.cta{width:100%;border:0}
   <p>관리 모드 · 단지를 <b>한 번</b> 누르면 정보 확인 후 저장, <b>두 번</b> 누르면 바로 ✓ 저장</p>
   <input id="addrQ" placeholder="단지 이름·주소로 찾기 (예: 헬리오시티)" enterkeyhint="search">
   <button id="addrGo">찾기</button>
+  <button id="impBtn">블로그 글 한꺼번에 ✓</button>
   <button class="x" id="bkSave">백업 저장</button>
   <button class="x" id="bkLoad">백업 불러오기</button>
   <input type="file" id="bkFile" accept=".json,application/json" hidden>
@@ -113,6 +137,25 @@ button.cta{width:100%;border:0}
   </form>
 </div>
 
+<div class="modal" id="impModal" hidden>
+  <div class="imp">
+    <h3>블로그 글 한꺼번에 ✓ 하기</h3>
+    <ol>
+      <li><a id="rssLink" target="_blank" rel="noopener">내 블로그 글 목록(RSS) 열기</a> → 열린 화면을 길게 눌러 <b>모두 선택 → 복사</b></li>
+      <li>이 창으로 돌아와 아래 칸에 <b>붙여넣기</b> → <b>단지 찾기</b></li>
+      <li>찾은 단지를 확인하고 <b>저장</b> (못 찾은 건 이름만 적어서 다시 찾기)</li>
+    </ol>
+    <textarea id="impText" placeholder="여기에 붙여넣기 (블로그 글 주소가 들어 있는 글이면 다 돼요)"></textarea>
+    <div class="acts">
+      <button type="button" class="ok" id="impFind">단지 찾기</button>
+      <label class="no">파일로 넣기<input type="file" id="impFile" accept=".xml,.txt,.json,text/*" hidden></label>
+    </div>
+    <div id="impStat"></div>
+    <ul id="impList"></ul>
+    <div class="row" style="margin-top:0"><button type="button" class="no" id="impClose">닫기</button><button type="button" class="ok" id="impSave" disabled>저장</button></div>
+  </div>
+</div>
+
 <div id="toast"></div>
 
 <script>
@@ -120,6 +163,7 @@ button.cta{width:100%;border:0}
 const CONFIG = {
   KAKAO_KEY: '82f57536cce817c171760fe97b2eab11',   // 카카오 디벨로퍼스 → 앱 → 앱 키 → JavaScript 키
   SHEET_API: '',      // 구글 Apps Script 웹앱 주소. 비워두면 이 기기에만 저장됨
+  BLOG_ID: 'we_are_9704', // 네이버 블로그 아이디 (블로그 글 한꺼번에 가져오기에 사용)
   PIN: '0000',        // SHEET_API를 쓰면 무시되고 Code.gs의 PIN으로 확인
   CENTER: [35.1595, 126.8526], LEVEL: 10   // 현장이 없을 때 처음 보이는 위치 (LEVEL 숫자가 작을수록 확대)
 };
@@ -131,7 +175,8 @@ const SITES = [];
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const CHECK = (w=18) => `<svg width="${w}" height="${w}" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>`;
-const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`; };
+const ymd = d => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+const today = () => ymd(new Date());
 const LS = 'goodchil_sites_v1';
 
 let map, sites = [], marks = {}, active = null, owner = false, pin = '', tmp = null, draft = null, armDel = false, editId = null, clickT = null;
@@ -405,6 +450,171 @@ async function del(id){
   if (marks[id]) { marks[id].o.setMap(null); delete marks[id]; }
   active = null; closeSheet(); renderCount(); renderList(); toast('삭제했어요');
 }
+
+/* ---- 블로그 글 한꺼번에 가져오기 ---- */
+let imp = [];
+$('#rssLink').href = `https://rss.blog.naver.com/${encodeURIComponent(CONFIG.BLOG_ID)}.xml`;
+$('#impBtn').onclick = () => { $('#impModal').hidden = false; };
+$('#impClose').onclick = () => { $('#impModal').hidden = true; };
+$('#impFile').onchange = async e => { const f = e.target.files[0]; e.target.value = ''; if (f) { $('#impText').value = await f.text(); $('#impFind').click(); } };
+
+const unent = s => String(s || '').replace(/<!\[CDATA\[|\]\]>/g, '').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, '&').trim();
+function normUrl(u){
+  u = unent(u);
+  const m = u.match(/blog\.naver\.com\/([\w-]+)\/(\d{6,})/) || u.match(/blogId=([\w-]+)[\s\S]*?logNo=(\d{6,})/);
+  return m ? `https://blog.naver.com/${m[1]}/${m[2]}` : '';
+}
+function parseImport(txt){
+  const out = [], seen = new Set();
+  const push = (title, url, date) => { url = normUrl(url); if (!url || seen.has(url)) return; seen.add(url); out.push({title:unent(title).replace(/<[^>]+>/g, ''), url, date}); };
+  const items = txt.match(/<item[\s>][\s\S]*?<\/item>/g);
+  if (items) {
+    items.forEach(it => {
+      const g = t => { const m = it.match(new RegExp(`<${t}[^>]*>([\\s\\S]*?)</${t}>`)); return m ? m[1] : ''; };
+      const d = new Date(unent(g('pubDate')));
+      push(g('title'), g('link') || g('guid'), isNaN(d) ? '' : ymd(d));
+    });
+    return out;
+  }
+  try { const j = JSON.parse(txt); if (Array.isArray(j)) { j.forEach(x => x && push(x.title || x.name || '', x.url || x.link || x.blog || '', x.date || '')); return out; } } catch(e) {}
+  const lines = txt.split(/\n/).map(s => s.trim()).filter(Boolean);
+  lines.forEach((l, i) => {
+    const m = l.match(/https?:\/\/(?:m\.)?blog\.naver\.com\/[^\s"'<>]+/); if (!m) return;
+    let title = l.replace(m[0], '').replace(/^[\s\-–—:|·]+|[\s\-–—:|·]+$/g, '');
+    if (!title && i > 0 && !/https?:/.test(lines[i-1])) title = lines[i-1];
+    push(title, m[0], '');
+  });
+  return out;
+}
+
+const BRAND = /자이|푸르지오|힐스테이트|아이파크|래미안|더샵|캐슬|편한세상|아너스빌|중흥|클래스|수자인|호반|베르디움|센트럴|스위첸|데시앙|포레나|위브|하늘채|리슈빌|엘리움|우미린|이다음|엘가|대방|노블랜드|풍경채|어울림|더휴|아파트|파크|시티|타운|빌$|빌리지|그랑|뷰|롯데|현대|부영|사랑으로|휴먼시아|주공|하이츠|맨션|팰리스|리버|레이크|포레|스카이|트레|에코|헤센|아델리움|모아|금호|한국|라인|삼정|제일|골드|해링턴|두산|SK|e편한/i;
+const STOP = new Set('굿칠공사 탄성코트 탄성 코트 베란다 세탁실 다용도실 실외기실 드레스룸 팬트리 현관 거실 안방 작은방 시공 시공후기 후기 현장 입주 입주전 신축 바이오실크코트 바이오세라믹 바이오 세라믹 실크코트 세모화학 결로 결로방지 곰팡이 곰팡이제거 방지 제거 단열 방수 도장 줄눈 무상 AS A/S 보수 이유 오늘 다녀왔습니다 다녀온 먼저 미리 저희 준공 직후 입주민 공용 기초작업 마감 천장 벽면 완료 전후 추천 비용 가격 견적 업체 전문 방법 정리 하는 해야 할까요 합니다 입니다 있습니다 아파트 신축아파트 구축 구축아파트 리모델링 셀프'.split(' '));
+const REGIONS = '광주 전주 군산 익산 정읍 남원 김제 완주 순천 여수 목포 광양 나주 무안 담양 화순 보성 고흥 해남 영광 장성 함평 강진 완도 진도 곡성 구례 영암 장흥 신안 부안 고창 임실 진안 무주 장수 순창 남악 오룡 효천 첨단 수완 상무 봉선 신가 선운 운암 일곡 동림 송정 진월 혁신도시 에코시티 만경 신시가지 하가 송천 효자 서신'.split(' ');
+function guessQueries(title){
+  const toks = title.replace(/[\[\](){}<>|—–·:,.!?~"'“”‘’#@\/+=*_]/g, ' ').split(/\s+/)
+    .map(t => t.length >= 4 ? t.replace(/(에서|에|의|은|는|을|를)$/, '') : t)
+    .map(t => t.replace(/(베란다|세탁실|다용도실|실외기실|탄성코트|시공|현장|후기)+$/, ''))
+    .filter(t => t.length >= 2);
+  const region = toks.find(t => REGIONS.includes(t)) || '';
+  const kept = toks.filter(t => !STOP.has(t) && !REGIONS.includes(t) && !/^\d+$/.test(t) && !/코트|시공|탄성|곰팡이|결로/.test(t));
+  const ordered = [...kept.filter(t => BRAND.test(t)), ...kept.filter(t => !BRAND.test(t))];
+  const qs = [];
+  ordered.forEach(t => { qs.push((region ? region + ' ' : '') + t); });
+  kept.forEach((t, i) => { if (kept[i+1] && (BRAND.test(t) || BRAND.test(kept[i+1]))) qs.splice(1, 0, (region ? region + ' ' : '') + t + ' ' + kept[i+1]); });
+  return {region, qs:[...new Set(qs)].slice(0, 8)};
+}
+function aptSearch(q, region){
+  return new Promise(res => places.keywordSearch(q, (r, st) => {
+    if (st !== K.services.Status.OK) return res(null);
+    const apts = r.filter(x => /아파트/.test(x.category_name || ''));
+    const hit = apts.find(x => region && (x.address_name + x.road_address_name).includes(region)) || apts[0];
+    res(hit ? {name:hit.place_name.replace(/\s*(관리사무소|관리동|상가|정문|후문|주차장).*$/, ''), addr:hit.road_address_name || hit.address_name, lat:+hit.y, lng:+hit.x} : null);
+  }));
+}
+function guessWork(title){
+  const parts = ['베란다','세탁실','다용도실','실외기실','드레스룸','팬트리','현관','욕실','줄눈'].filter(w => title.includes(w));
+  return parts.length ? parts.join('·') + (parts.includes('줄눈') && parts.length === 1 ? ' 시공' : ' 탄성코트') : '탄성코트';
+}
+async function findFor(r, q){
+  const {region, qs} = q ? {region:'', qs:[q]} : guessQueries(r.title);
+  for (const x of qs) { const hit = await aptSearch(x, region); if (hit) return hit; }
+  return null;
+}
+function classify(){
+  const planned = [];
+  const asPost = r => /\bAS\b|A\/S|무상\s*AS|보수|재방문|하자/i.test(r.title) ? 1 : 0;
+  [...imp].sort((a, b) => asPost(a) - asPost(b)).forEach(r => {
+    r.note = ''; r.existId = null;
+    if (!r.hit) { r.on = false; return; }
+    const ex = near(r.hit.lat, r.hit.lng, r.hit.name);
+    if (ex) {
+      r.existId = ex.id;
+      if (ex.blog && ex.blog !== r.url) { r.on = false; r.note = '이미 ✓된 단지 (블로그 연결돼 있음)'; }
+      else if (ex.blog === r.url) { r.on = false; r.note = '이미 등록된 글'; }
+      else { r.note = '이미 ✓된 단지 → 이 글을 블로그로 연결'; }
+      return;
+    }
+    const dup = planned.find(p => p.hit.name === r.hit.name);
+    if (dup) { r.on = false; r.note = '같은 단지의 다른 글 (시공 글이 대신 연결돼요)'; return; }
+    planned.push(r);
+  });
+}
+function renderImp(){
+  classify();
+  $('#impList').innerHTML = imp.map((r, i) => `<li class="${r.hit ? '' : 'no-hit'}">
+    <label><input type="checkbox" data-i="${i}" ${r.on ? 'checked' : ''} ${r.hit ? '' : 'disabled'}>
+      <div><b>${r.hit ? esc(r.hit.name) : '단지를 못 찾았어요'}</b>${r.hit ? `<span>${esc(r.hit.addr)}</span>` : ''}
+      <small>글: ${esc(r.title || r.url)}${r.date ? ' · ' + esc(r.date) : ''}</small>${r.note ? `<small>${esc(r.note)}</small>` : ''}</div></label>
+    ${r.hit && !r.fix ? `<button type="button" class="chg" data-chg="${i}">다른 단지로 바꾸기</button>` :
+      `<div class="fix"><input data-q="${i}" placeholder="단지 이름 (예: 군산 동신아파트)" value="${esc(r.q || '')}"><button type="button" data-retry="${i}">찾기</button></div>`}
+  </li>`).join('');
+  const n = imp.filter(r => r.on && r.hit).length;
+  $('#impSave').disabled = !n; $('#impSave').textContent = n ? `${n}곳 ✓ 저장` : '저장';
+}
+$('#impList').addEventListener('change', e => { const i = e.target.dataset.i; if (i != null) { imp[i].on = e.target.checked; const n = imp.filter(r => r.on && r.hit).length; $('#impSave').disabled = !n; $('#impSave').textContent = n ? `${n}곳 ✓ 저장` : '저장'; } });
+$('#impList').addEventListener('click', async e => {
+  const c = e.target.dataset.chg, rt = e.target.dataset.retry;
+  if (c != null) { imp[c].fix = true; renderImp(); const inp = $(`[data-q="${c}"]`); if (inp) inp.focus(); }
+  if (rt != null) {
+    const r = imp[rt], q = $(`[data-q="${rt}"]`).value.trim(); if (!q) return;
+    r.q = q; e.target.textContent = '찾는 중'; e.target.disabled = true;
+    const hit = await findFor(r, q);
+    if (hit) { r.hit = hit; r.on = true; r.fix = false; } else toast('그 이름으로도 못 찾았어요. 지역 이름을 붙여 보세요');
+    renderImp();
+  }
+});
+$('#impList').addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.dataset.q != null) $(`[data-retry="${e.target.dataset.q}"]`).click(); });
+
+$('#impFind').onclick = async () => {
+  const rows = parseImport($('#impText').value);
+  if (!rows.length) return toast('블로그 글 주소를 찾지 못했어요. RSS 화면 전체를 복사해서 붙여넣어 주세요');
+  const known = new Set(sites.map(s => normUrl(s.blog)).filter(Boolean));
+  imp = rows.filter(r => !known.has(r.url)).map(r => ({...r, hit:null, on:true, work:guessWork(r.title)}));
+  if (!imp.length) { $('#impList').innerHTML = ''; return $('#impStat').textContent = `글 ${rows.length}개 모두 이미 등록돼 있어요`; }
+  $('#impFind').disabled = true; $('#impSave').disabled = true;
+  for (let i = 0; i < imp.length; i++) {
+    $('#impStat').textContent = `단지 찾는 중… ${i + 1} / ${imp.length}`;
+    imp[i].hit = await findFor(imp[i]);
+  }
+  $('#impFind').disabled = false;
+  const got = imp.filter(r => r.hit).length;
+  $('#impStat').textContent = `글 ${imp.length}개 중 ${got}개에서 단지를 찾았어요${rows.length > imp.length ? ` (이미 등록된 글 ${rows.length - imp.length}개 제외)` : ''}`;
+  renderImp();
+};
+
+$('#impSave').onclick = async () => {
+  const pick = imp.filter(r => r.on && r.hit); if (!pick.length) return;
+  $('#impSave').disabled = true; let n = 0, base = Date.now();
+  for (const r of pick) {
+    let ex = r.existId && sites.find(s => s.id === r.existId);
+    if (!ex) { const nb = near(r.hit.lat, r.hit.lng, r.hit.name); if (nb) { if (nb.blog) { r.saved = true; continue; } ex = nb; } }
+    const s = ex ? {...ex, blog:r.url, date:ex.date || r.date}
+      : {id:'s' + (base++).toString(36), name:r.hit.name, addr:r.hit.addr, lat:r.hit.lat, lng:r.hit.lng, work:r.work, date:r.date || today(), blog:r.url};
+    try {
+      if (CONFIG.SHEET_API) { if (ex) await api({action:'delete', id:s.id}); await api({action:'add', site:s}); }
+    } catch(err) { toast(`${n}곳까지 저장하고 멈췄어요. 다시 시도해주세요`); break; }
+    if (ex) { sites = sites.map(x => x.id === s.id ? s : x); if (marks[s.id]) { marks[s.id].o.setMap(null); delete marks[s.id]; } }
+    else sites.push(s);
+    addMark(s); r.on = false; r.saved = true; n++;
+  }
+  if (!CONFIG.SHEET_API) saveLocal();
+  imp = imp.filter(r => !r.saved);
+  renderCount(); renderList(); fit(); renderImp();
+  $('#impStat').textContent = `✓ ${n}곳 저장했어요${imp.length ? ` · 남은 글 ${imp.length}개` : ''}`;
+  toast(`✓ ${n}곳 저장! '백업 저장'도 한 번 눌러두세요`);
+  if (!imp.length) setTimeout(() => { $('#impModal').hidden = true; }, 1200);
+};
+
+/* ---- 앱 설치 ---- */
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+let installEv = null;
+addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEv = e; $('#installBtn').hidden = false; });
+$('#installBtn').onclick = async () => {
+  if (!installEv) return;
+  installEv.prompt(); const r = await installEv.userChoice; installEv = null; $('#installBtn').hidden = true;
+  if (r.outcome === 'accepted') toast('설치했어요! 앱 목록에서 \'시공지도\'를 찾아보세요');
+};
+addEventListener('appinstalled', () => { $('#installBtn').hidden = true; });
 
 boot();
 }
